@@ -261,6 +261,7 @@ async function japaneseBlob(word,s,signal,status){
     status("音声APIの利用制限を待機中");
     await sleep(Math.ceil(Number(data.retryAfter)*1000)+100,signal);
   }
+  check(signal);
   if(data.speakerName)$("credit").firstChild.textContent=String(data.speakerName)+" / ";
   const statusUrl=safeAudioUrl(data.audioStatusUrl);
   const deadline=Date.now()+90000;
@@ -420,18 +421,69 @@ function shuffle(words){
   for(let i=copy.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[copy[i],copy[j]]=[copy[j],copy[i]];}
   return copy;
 }
+// Three upcoming words at most; one synthesis request chain at a time.
+// Only the head item may report generation status while playback is waiting.
+const PREFETCH_COUNT=3;
+function createPrefetch(nextWord,generate,signal,limit=PREFETCH_COUNT){
+  const queue=[];
+  let chain=Promise.resolve();
+  let waiting=null;
+  function fill(){
+    while(!signal.aborted&&queue.length<limit){
+      const item={word:nextWord(),status:"日本語音声を生成中",report:null};
+      queue.push(item);
+      item.result=chain.then(async()=>{
+        check(signal);
+        const blob=await generate(item.word,text=>{
+          item.status=text;
+          if(waiting===item)item.report?.(text);
+        });
+        check(signal);
+        return {blob};
+      }).catch(error=>({error}));
+      // Never reject an unobserved prefetch promise, even when stopped.
+      chain=item.result.then(()=>{});
+    }
+  }
+  return {
+    async next(onWord,onStatus){
+      check(signal);fill();
+      const item=queue[0];
+      if(!item)throw abortError();
+      waiting=item;item.report=onStatus;
+      onWord(item.word);
+      onStatus(item.status);
+      try{
+        const result=await item.result;
+        check(signal);
+        if(result.error)throw result.error;
+        return {word:item.word,blob:result.blob};
+      }finally{
+        waiting=null;item.report=null;
+        queue.shift();
+        if(!signal.aborted)fill();
+      }
+    }
+  };
+}
 async function loop(run){
   const s=run.settings,signal=run.controller.signal;
   let deck=[],last=null,failures=0;
+  function nextWord(){
+    if(!deck.length){
+      deck=shuffle(BRAIN_WORDS.filter(w=>w.ja&&w.reading&&(s.language==="none"||w[s.language])));
+      if(!deck.length)throw Error("対象の単語がありません");
+      if(deck.length>1&&deck.at(-1)===last)[deck[0],deck[deck.length-1]]=[deck[deck.length-1],deck[0]];
+    }
+    last=deck.pop();return last;
+  }
+  const prefetch=createPrefetch(nextWord,(word,status)=>japaneseBlob(word,s,signal,status),signal);
   try{
     while(!signal.aborted){
       guard(run);
-      if(!deck.length){deck=shuffle(BRAIN_WORDS.filter(w=>w.ja&&w.reading&&(s.language==="none"||w[s.language])));if(!deck.length)throw Error("対象の単語がありません");if(deck.length>1&&deck.at(-1)===last)[deck[0],deck[deck.length-1]]=[deck[deck.length-1],deck[0]];}
-      const word=deck.pop();last=word;
-      setCurrent(run,word.ja);
       try{
         const status=t=>setStatus(run,t);
-        const blob=await japaneseBlob(word,s,signal,status);
+        const {word,blob}=await prefetch.next(w=>setCurrent(run,w.ja),status);
         guard(run);
         const wait=s.language==="none"?s.interval:s.interval/2;
         const prepared=await prepare(blob,s,wait,signal);
