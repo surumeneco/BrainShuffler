@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#201e19">
+<meta name="color-scheme" content="dark">
+<title>BrainShuffler</title>
+<link rel="stylesheet" href="./style.css">
+<script src="./words.js" defer></script>
+<script src="./app.js" defer></script>
+</head>
+<body>
+<main>
+  <header><h1>BrainShuffler</h1></header>
+  <section class="player" aria-label="再生">
+    <button id="toggle" type="button" class="primary">再生</button>
+    <p id="status" role="status" aria-live="polite">停止中</p>
+    <p id="current" aria-hidden="true"></p>
+  </section>
+  <fieldset id="settings">
+    <legend>設定</legend>
+    <div class="setting"><label for="volume">音量</label><div class="range"><input id="volume" type="range" min="0" max="100" step="1"><output id="volumeValue" for="volume"></output></div></div>
+    <div class="setting"><label for="speaker">日本語の声</label><select id="speaker"></select></div>
+    <div class="setting"><label for="rate">話速</label><div class="range"><input id="rate" type="range" min="0.5" max="1.5" step="0.1"><output id="rateValue" for="rate"></output></div></div>
+    <div class="setting"><label for="mode">停止設定</label><select id="mode"><option value="manual">手動停止</option><option value="timer">タイマー</option></select></div>
+    <div class="setting" id="timerRow" hidden><label for="hours">停止まで</label><div class="unit"><input id="hours" type="number" min="1" max="24" step="1" inputmode="numeric"><span>時間</span></div></div>
+    <div class="setting"><label for="interval">再生間隔</label><div class="unit"><input id="interval" type="number" min="1" max="300" step="1" inputmode="numeric"><span>秒</span></div></div>
+    <div class="setting"><label for="language">追加言語</label><select id="language"><option value="none">なし</option><option value="en">英語</option><option value="de">ドイツ語</option><option value="it">イタリア語</option><option value="zh">中国語</option></select></div>
+    <div class="setting" id="foreignRow" hidden><label for="foreignVoice">追加言語の声</label><select id="foreignVoice"></select></div>
+    <div class="setting" id="pitchRow" hidden><label for="pitch">追加言語の音高</label><div class="range"><input id="pitch" type="range" min="0.5" max="1.5" step="0.1"><output id="pitchValue" for="pitch"></output></div></div>
+    <div class="setting" id="keyRow" hidden><label for="rvKey">ResponsiveVoice キー</label><input id="rvKey" type="text" placeholder="任意・公開サイト用キー" autocomplete="off" spellcheck="false"></div>
+    <p id="foreignHelp" class="note" hidden>ResponsiveVoiceの公開サイト用キーを設定すると優先利用します。未設定・利用不能時は端末内の音声合成を使用します。秘密鍵は入力しないでください。</p>
+  </fieldset>
+  <footer>
+    <p id="credit">VOICEVOX / <a href="https://voicevox.su-shiki.com/su-shikiapis/ttsquest/">tts.quest</a></p>
+    <p><a href="https://voicevox.hiroshiba.jp/">音声利用規約</a> · <a href="https://responsivevoice.org/">ResponsiveVoice</a> · <span id="count"></span></p>
+    <p>画面ロック中の継続再生は端末・ブラウザに依存します。</p>
+  </footer>
+</main>
+</body>
+</html>

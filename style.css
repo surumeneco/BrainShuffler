@@ -1,0 +1,28 @@
+:root{color-scheme:dark;--bg:#201e19;--panel:#29261f;--line:#454033;--text:#d9d2b8;--muted:#a49c83;--accent:#b5a77b;--ink:#272317;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Noto Sans",sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);min-height:100svh}
+main{width:min(100%,500px);margin:auto;padding: max(24px,env(safe-area-inset-top)) 20px max(24px,env(safe-area-inset-bottom))}
+h1{font-size:1.2rem;font-weight:600;letter-spacing:.03em;margin:0}
+.player{display:grid;justify-items:center;padding:36px 0 24px}
+.primary{border:1px solid var(--accent);border-radius:50%;width:100px;height:100px;background:var(--accent);color:var(--ink);font-size:1.05rem;font-weight:600;cursor:pointer}
+.primary:active{opacity:.8}
+#status{margin:16px 0 4px;font-size:.85rem;color:var(--muted);text-align:center;min-height:1.5em}
+#current{margin:0;font-size:1rem;min-height:1.5em;color:var(--muted);text-align:center}
+fieldset{border:0;border-top:1px solid var(--line);margin:0;padding:0;min-width:0}
+legend{font-size:.82rem;color:var(--muted);padding:0 8px 0 0}
+.setting{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.setting[hidden], [hidden]{display:none!important}
+label{font-size:.9rem;overflow-wrap:anywhere}
+input,select,button{font:inherit}
+input[type=number],input[type=text],select{border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:6px;min-width:0;width:100%;height:42px;padding:6px 8px;font-size:16px}
+.range,.unit{display:flex;gap:8px;align-items:center;min-width:0}
+.range input{min-width:0;flex:1;accent-color:var(--accent);height:36px}
+output{min-width:3.1em;text-align:right;font-variant-numeric:tabular-nums;font-size:.85rem}
+.unit span{white-space:nowrap;color:var(--muted);font-size:.85rem}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+fieldset:disabled{opacity:.65}
+.note,footer{font-size:.75rem;line-height:1.6;color:var(--muted)}
+footer{margin-top:24px;text-align:center}
+footer p{margin:6px 0;overflow-wrap:anywhere}
+a{color:inherit;text-underline-offset:2px}
+@media(max-width:350px){main{padding-inline:14px}.setting{gap:8px;grid-template-columns:1fr 1fr}}
