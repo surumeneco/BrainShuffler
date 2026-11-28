@@ -169,16 +169,24 @@ async function prepare(blob,s,waitSeconds,signal){
   const rate=24000,ctx=new OfflineAudioContext(1,1,rate);
   const decoded=await ctx.decodeAudioData(await blob.arrayBuffer());
   check(signal);
-  // Playback rate is applied to speech only by resampling through a small offline renderer.
-  // Preserve pitch using HTMLAudio playbackRate instead; compensate the appended silence.
-  const fade=Math.max(1,Math.round(rate*.1*s.rate));
-  const tail=Math.max(0,Math.round(rate*waitSeconds*s.rate));
-  const samples=new Float32Array(decoded.length+tail);
+  const speech=new Float32Array(decoded.length);
   for(let ch=0;ch<decoded.numberOfChannels;ch++){
     const data=decoded.getChannelData(ch);
-    for(let i=0;i<data.length;i++)samples[i]+=data[i]/decoded.numberOfChannels;
+    for(let i=0;i<data.length;i++)speech[i]+=data[i]/decoded.numberOfChannels;
   }
-  for(let i=0;i<decoded.length;i++)samples[i]*=s.volume/100*Math.min(1,i/fade)*Math.min(1,(decoded.length-1-i)/Math.max(1,rate*.025));
+  // Remove long padding, preserving a small margin before and after speech.
+  let first=0,last=speech.length;
+  while(first<last&&Math.abs(speech[first])<.003)first++;
+  while(last>first&&Math.abs(speech[last-1])<.003)last--;
+  if(first===last)throw Error("音声データが無音です");
+  first=Math.max(0,first-Math.round(rate*.01));
+  last=Math.min(speech.length,last+Math.round(rate*.01));
+  const length=last-first;
+  // HTMLAudio playbackRate preserves pitch; compensate silence and fade duration.
+  const fade=Math.max(1,Math.round(rate*.1*s.rate));
+  const tail=Math.max(0,Math.round(rate*waitSeconds*s.rate));
+  const samples=new Float32Array(length+tail);
+  for(let i=0;i<length;i++)samples[i]=speech[first+i]*s.volume/100*Math.min(1,i/fade)*Math.min(1,(length-1-i)/Math.max(1,rate*.025*s.rate));
   return wav(samples,rate);
 }
 const audio=new Audio();
