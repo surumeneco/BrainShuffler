@@ -1,6 +1,6 @@
 "use strict";
 const $ = id => document.getElementById(id);
-const DEFAULTS = {volume:35,speaker:"2",rate:1,mode:"manual",hours:1,interval:10,language:"none",foreignVoices:{},pitch:1,rvKey:""};
+const DEFAULTS = {volume:35,speaker:"2",rate:1,foreignRate:1,jaPitch:0,fadeIn:0.5,mode:"manual",hours:1,interval:10,language:"none",foreignVoices:{},pitch:1,rvKey:""};
 const STORE = "brainshuffler.settings.v1";
 const languages = {en:{locale:"en-US",voices:["UK English Female","UK English Male","US English Female","US English Male"]},de:{locale:"de-DE",voices:["Deutsch Female","Deutsch Male"]},it:{locale:"it-IT",voices:["Italian Female","Italian Male"]},zh:{locale:"zh-CN",voices:["Chinese Female","Chinese Male"]}};
 const fallbackSpeakers = {"2":"四国めたん（ノーマル）","3":"ずんだもん（ノーマル）","8":"春日部つむぎ（ノーマル）","10":"雨晴はう（ノーマル）"};
@@ -10,6 +10,9 @@ function loadSettings(){
   const s={...DEFAULTS,...saved};
   s.volume=clamp(s.volume,0,100,35);
   s.rate=clamp(s.rate,.5,1.5,1);
+  s.foreignRate=clamp(saved.foreignRate??saved.rate,.5,1.5,1);
+  s.jaPitch=Math.round(clamp(s.jaPitch,-6,6,0));
+  s.fadeIn=clamp(s.fadeIn,0,2,.5);
   s.pitch=clamp(s.pitch,.5,1.5,1);
   s.interval=Math.round(clamp(s.interval,1,300,10));
   s.hours=Math.round(clamp(s.hours,1,24,1));
@@ -26,28 +29,58 @@ function fillSelect(select,entries,selected){
   select.replaceChildren(...entries.map(([value,label])=>new Option(label,value)));
   if(entries.some(([value])=>String(value)===String(selected)))select.value=selected;
 }
-function renderVoices(){
+function splitSpeaker(label){
+  const clean=String(label).replace(/^VOICEVOX[:：]\s*/,"").trim();
+  const match=clean.match(/^(.*?)\s*(?:（([^（）]+)）|\(([^()]+)\))$/u);
+  return match?{character:match[1].trim(),style:match[2]||match[3]}:{character:clean,style:"標準"};
+}
+function speakerGroups(){
   const values={...speakerNames};
   if(!values[settings.speaker])values[settings.speaker]="話者 "+settings.speaker;
-  fillSelect($("speaker"),Object.entries(values),settings.speaker);
-  $("credit").firstChild.textContent="VOICEVOX:"+String(values[settings.speaker]).replace(/^VOICEVOX[:：]\s*/,"")+" / ";
+  const groups=new Map();
+  for(const [id,label] of Object.entries(values)){
+    const {character,style}=splitSpeaker(label);
+    if(!groups.has(character))groups.set(character,[]);
+    groups.get(character).push({id,style});
+  }
+  return groups;
 }
+function renderVoices(){
+  const groups=speakerGroups();
+  const selected=[...groups].find(([,styles])=>styles.some(x=>x.id===settings.speaker));
+  if(!selected)return;
+  const [character,styles]=selected;
+  fillSelect($("character"),[...groups.keys()].map(x=>[x,x]),character);
+  fillSelect($("speaker"),styles.map(x=>[x.id,x.style]),settings.speaker);
+  $("credit").firstChild.textContent="VOICEVOX:"+character+" / ";
+}
+$("character").addEventListener("change",()=>{
+  const styles=speakerGroups().get($("character").value);
+  if(!styles?.length)return;
+  settings.speaker=(styles.find(x=>x.style==="ノーマル"||x.style==="標準")||styles[0]).id;
+  persist();renderVoices();
+});
 function render(){
-  for(const key of ["volume","rate","pitch","mode","hours","interval","language","rvKey"])$(key).value=settings[key];
+  for(const key of ["volume","rate","foreignRate","jaPitch","fadeIn","pitch","mode","hours","interval","language","rvKey"])$(key).value=settings[key];
   renderVoices();
   $("timerRow").hidden=settings.mode!=="timer";
-  for(const id of ["foreignRow","pitchRow","keyRow","foreignHelp"])$(id).hidden=settings.language==="none";
+  for(const id of ["foreignRow","foreignRateRow","pitchRow","keyRow","foreignHelp"])$(id).hidden=settings.language==="none";
   if(settings.language!=="none")fillSelect($("foreignVoice"),languages[settings.language].voices.map(x=>[x,x]),settings.foreignVoices[settings.language]);
   $("volumeValue").value=settings.volume+"%";
   $("rateValue").value=settings.rate.toFixed(1)+"×";
+  $("foreignRateValue").value=settings.foreignRate.toFixed(1)+"×";
+  $("jaPitchValue").value=(settings.jaPitch>0?"+":"")+settings.jaPitch;
+  $("fadeInValue").value=settings.fadeIn.toFixed(1)+"秒";
   $("pitchValue").value=settings.pitch.toFixed(1);
 }
 function persist(){try{localStorage.setItem(STORE,JSON.stringify(settings));}catch{}}
-for(const key of ["volume","rate","pitch","mode","hours","interval","language","speaker","rvKey"]){
+for(const key of ["volume","rate","foreignRate","jaPitch","fadeIn","pitch","mode","hours","interval","language","speaker","rvKey"]){
   const el=$(key);
   const change=()=>{
     if(key==="volume")settings.volume=clamp(el.value,0,100,35);
-    else if(key==="rate"||key==="pitch")settings[key]=clamp(el.value,.5,1.5,1);
+    else if(key==="fadeIn")settings.fadeIn=clamp(el.value,0,2,.5);
+    else if(key==="jaPitch")settings.jaPitch=Math.round(clamp(el.value,-6,6,0));
+    else if(key==="rate"||key==="foreignRate"||key==="pitch")settings[key]=clamp(el.value,.5,1.5,1);
     else if(key==="hours"||key==="interval")settings[key]=Math.round(clamp(el.value,1,key==="hours"?24:300,key==="hours"?1:10));
     else settings[key]=el.value;
     persist();render();
@@ -153,7 +186,7 @@ async function japaneseBlob(word,s,signal,status){
   check(signal);void remember(key,blob);return blob;
 }
 
-// Encode mono PCM after applying a 100 ms fade-in and user volume.
+// Encode mono PCM after applying the configured fade-in and user volume.
 // The silence is part of the same media element playback, not a JS timer.
 function wav(samples,rate){
   const buffer=new ArrayBuffer(44+samples.length*2),v=new DataView(buffer);
@@ -165,6 +198,8 @@ function wav(samples,rate){
   for(let i=0;i<samples.length;i++){const n=Math.max(-1,Math.min(1,samples[i]));v.setInt16(44+i*2,n<0?n*32768:n*32767,true);}
   return new Blob([buffer],{type:"audio/wav"});
 }
+function pitchRatio(s){return 2**(s.jaPitch/12);}
+function japanesePlaybackRate(s){return s.rate/pitchRatio(s);}
 async function prepare(blob,s,waitSeconds,signal){
   const rate=24000,ctx=new OfflineAudioContext(1,1,rate);
   const decoded=await ctx.decodeAudioData(await blob.arrayBuffer());
@@ -181,12 +216,18 @@ async function prepare(blob,s,waitSeconds,signal){
   if(first===last)throw Error("音声データが無音です");
   first=Math.max(0,first-Math.round(rate*.01));
   last=Math.min(speech.length,last+Math.round(rate*.01));
-  const length=last-first;
-  // HTMLAudio playbackRate preserves pitch; compensate silence and fade duration.
-  const fade=Math.max(1,Math.round(rate*.1*s.rate));
-  const tail=Math.max(0,Math.round(rate*waitSeconds*s.rate));
+  // Resample speech to shift pitch, then compensate tempo using pitch-preserving playback.
+  const ratio=pitchRatio(s), playbackRate=japanesePlaybackRate(s);
+  const length=Math.max(1,Math.round((last-first)/ratio));
+  const fade=Math.round(rate*s.fadeIn*playbackRate);
+  const tail=Math.max(0,Math.round(rate*waitSeconds*playbackRate));
   const samples=new Float32Array(length+tail);
-  for(let i=0;i<length;i++)samples[i]=speech[first+i]*s.volume/100*Math.min(1,i/fade)*Math.min(1,(length-1-i)/Math.max(1,rate*.025*s.rate));
+  for(let i=0;i<length;i++){
+    const position=Math.min(last-1,first+i*ratio),left=Math.floor(position),fraction=position-left;
+    const sample=speech[left]*(1-fraction)+speech[Math.min(last-1,left+1)]*fraction;
+    const fadeGain=fade>0?Math.min(1,i/fade):1;
+    samples[i]=sample*s.volume/100*fadeGain*Math.min(1,(length-1-i)/Math.max(1,rate*.025*playbackRate));
+  }
   return wav(samples,rate);
 }
 const audio=new Audio();
@@ -253,7 +294,7 @@ async function foreignSpeech(word,s,signal,status){
     try{
       status("追加言語を再生中（ResponsiveVoice）");
       const rv=await responsive(s.rvKey);check(signal);
-      await speechPromise((end,error)=>rv.speak(text,voiceName,{rate:s.rate,pitch:s.pitch,volume:s.volume/100,onend:end,onerror:error}),()=>rv.cancel(),signal);
+      await speechPromise((end,error)=>rv.speak(text,voiceName,{rate:s.foreignRate,pitch:s.pitch,volume:s.volume/100,onend:end,onerror:error}),()=>rv.cancel(),signal);
       return;
     }catch(e){check(signal);try{globalThis.responsiveVoice?.cancel();}catch{}}
   }
@@ -261,7 +302,7 @@ async function foreignSpeech(word,s,signal,status){
   status("追加言語を再生中（端末の音声）");
   const utterance=new SpeechSynthesisUtterance(text);
   utterance.lang=voiceName.startsWith("UK")?"en-GB":language.locale;
-  utterance.rate=s.rate;utterance.pitch=s.pitch;utterance.volume=s.volume/100;
+  utterance.rate=s.foreignRate;utterance.pitch=s.pitch;utterance.volume=s.volume/100;
   const voices=speechSynthesis.getVoices();
   const matching=voices.filter(v=>v.lang.replace("_","-").toLowerCase()===utterance.lang.toLowerCase());
   const candidates=matching.length?matching:voices.filter(v=>v.lang.toLowerCase().startsWith(s.language));
@@ -306,7 +347,7 @@ async function loop(run){
         const prepared=await prepare(blob,s,wait,signal);
         guard(run);
         setStatus(run,"再生中");
-        await playAudio(prepared,s.rate,signal);
+        await playAudio(prepared,japanesePlaybackRate(s),signal);
         guard(run);
         if(s.language!=="none"){
           setCurrent(run,word[s.language]);
