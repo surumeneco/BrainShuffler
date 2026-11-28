@@ -26,3 +26,5 @@ footer{margin-top:24px;text-align:center}
 footer p{margin:6px 0;overflow-wrap:anywhere}
 a{color:inherit;text-underline-offset:2px}
 @media(max-width:350px){main{padding-inline:14px}.setting{gap:8px;grid-template-columns:1fr 1fr}}
+
+.section-title{font-size:.82rem;font-weight:600;color:var(--muted);margin:24px 0 0;padding:0 0 8px;border-bottom:1px solid var(--line)}
