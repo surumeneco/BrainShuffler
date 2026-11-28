@@ -3,7 +3,73 @@ const $ = id => document.getElementById(id);
 const DEFAULTS = {volume:35,speaker:"2",rate:1,foreignRate:1,jaPitch:0,fadeIn:0.5,mode:"manual",hours:1,interval:10,language:"none",foreignVoices:{},pitch:1,rvKey:""};
 const STORE = "brainshuffler.settings.v1";
 const languages = {en:{locale:"en-US",voices:["UK English Female","UK English Male","US English Female","US English Male"]},de:{locale:"de-DE",voices:["Deutsch Female","Deutsch Male"]},it:{locale:"it-IT",voices:["Italian Female","Italian Male"]},zh:{locale:"zh-CN",voices:["Chinese Female","Chinese Male"]}};
-const fallbackSpeakers = {"2":"四国めたん（ノーマル）","3":"ずんだもん（ノーマル）","8":"春日部つむぎ（ノーマル）","10":"雨晴はう（ノーマル）"};
+// Stable talk-style IDs: https://github.com/VOICEVOX/voicevox_vvm#トーク
+// A returned label is not a character identifier. Use the ID for known styles,
+// and parse labels only for voices introduced after this catalog.
+const talkCatalog = [
+  ["四国めたん",[[2,"ノーマル"],[0,"あまあま"],[6,"ツンツン"],[4,"セクシー"],[36,"ささやき"],[37,"ヒソヒソ"]]],
+  ["ずんだもん",[[3,"ノーマル"],[1,"あまあま"],[7,"ツンツン"],[5,"セクシー"],[22,"ささやき"],[38,"ヒソヒソ"],[75,"ヘロヘロ"],[76,"なみだめ"]]],
+  ["春日部つむぎ",[[8,"ノーマル"]]],
+  ["雨晴はう",[[10,"ノーマル"]]],
+  ["波音リツ",[[9,"ノーマル"],[65,"クイーン"]]],
+  ["玄野武宏",[[11,"ノーマル"],[39,"喜び"],[40,"ツンギレ"],[41,"悲しみ"]]],
+  ["白上虎太郎",[[12,"ふつう"],[32,"わーい"],[33,"びくびく"],[34,"おこ"],[35,"びえーん"]]],
+  ["青山龍星",[[13,"ノーマル"],[81,"熱血"],[82,"不機嫌"],[83,"喜び"],[84,"しっとり"],[85,"かなしみ"],[86,"囁き"]]],
+  ["冥鳴ひまり",[[14,"ノーマル"]]],
+  ["九州そら",[[16,"ノーマル"],[15,"あまあま"],[18,"ツンツン"],[17,"セクシー"],[19,"ささやき"]]],
+  ["もち子さん",[[20,"ノーマル"],[66,"セクシー／あん子"],[77,"泣き"],[78,"怒り"],[79,"喜び"],[80,"のんびり"]]],
+  ["剣崎雌雄",[[21,"ノーマル"]]],
+  ["WhiteCUL",[[23,"ノーマル"],[24,"たのしい"],[25,"かなしい"],[26,"びえーん"]]],
+  ["後鬼",[[27,"人間ver."],[28,"ぬいぐるみver."],[87,"人間（怒り）ver."],[88,"鬼ver."]]],
+  ["No.7",[[29,"ノーマル"],[30,"アナウンス"],[31,"読み聞かせ"]]],
+  ["ちび式じい",[[42,"ノーマル"]]],
+  ["櫻歌ミコ",[[43,"ノーマル"],[44,"第二形態"],[45,"ロリ"]]],
+  ["小夜/SAYO",[[46,"ノーマル"]]],
+  ["ナースロボ＿タイプＴ",[[47,"ノーマル"],[48,"楽々"],[49,"恐怖"],[50,"内緒話"]]],
+  ["†聖騎士 紅桜†",[[51,"ノーマル"]]],
+  ["雀松朱司",[[52,"ノーマル"]]],
+  ["麒ヶ島宗麟",[[53,"ノーマル"]]],
+  ["春歌ナナ",[[54,"ノーマル"]]],
+  ["猫使アル",[[55,"ノーマル"],[56,"おちつき"],[57,"うきうき"],[110,"つよつよ"],[111,"へろへろ"]]],
+  ["猫使ビィ",[[58,"ノーマル"],[59,"おちつき"],[60,"人見知り"],[112,"つよつよ"]]],
+  ["中国うさぎ",[[61,"ノーマル"],[62,"おどろき"],[63,"こわがり"],[64,"へろへろ"]]],
+  ["栗田まろん",[[67,"ノーマル"]]],
+  ["あいえるたん",[[68,"ノーマル"]]],
+  ["満別花丸",[[69,"ノーマル"],[70,"元気"],[71,"ささやき"],[72,"ぶりっ子"],[73,"ボーイ"]]],
+  ["琴詠ニア",[[74,"ノーマル"]]],
+  ["Voidoll",[[89,"ノーマル"]]],
+  ["ぞん子",[[90,"ノーマル"],[91,"低血圧"],[92,"覚醒"],[93,"実況風"]]],
+  ["中部つるぎ",[[94,"ノーマル"],[95,"怒り"],[96,"ヒソヒソ"],[97,"おどおど"],[98,"絶望と敗北"]]],
+  ["離途",[[99,"ノーマル"],[101,"シリアス"]]],
+  ["黒沢冴白",[[100,"ノーマル"]]],
+  ["ユーレイちゃん",[[102,"ノーマル"],[103,"甘々"],[104,"哀しみ"],[105,"ささやき"],[106,"ツクモちゃん"]]],
+  ["東北ずん子",[[107,"ノーマル"]]],
+  ["東北きりたん",[[108,"ノーマル"]]],
+  ["東北イタコ",[[109,"ノーマル"]]],
+  ["あんこもん",[[113,"ノーマル"],[114,"つよつよ"],[115,"よわよわ"],[116,"けだるげ"],[117,"ささやき"]]],
+  ["夜語トバリ",[[118,"ノーマル"],[119,"明るい"],[120,"哀しみ"],[121,"呆れ"]]],
+  ["暁記ミタマ",[[122,"ノーマル"],[123,"怒り"],[124,"哀しみ"],[125,"ささやき"]]],
+  ["里石ユカ",[[126,"つぼみ"]]]
+];
+const knownStyles = new Map(talkCatalog.flatMap(([character,styles])=>styles.map(([id,style])=>[String(id),{character,style}])));
+const CATALOG_STORE="brainshuffler.speakers.v2";
+function fallbackCatalog(){
+  // Preserve usable offline selection without relying on API name syntax.
+  // Later styles may not be deployed by tts.quest until its catalog is updated.
+  return Object.fromEntries([...knownStyles].map(([id,{character,style}])=>[id,"VOICEVOX:"+character+"（"+style+"）"]));
+}
+function parseSpeakerList(data){
+  const source=data?.speakers??data;
+  if(!source||typeof source!=="object")return {};
+  return Object.fromEntries(Object.entries(source).filter(([id,label])=>/^\d+$/.test(id)&&typeof label==="string"&&label.trim()));
+}
+function initialSpeakerNames(){
+  try{
+    const cached=parseSpeakerList(JSON.parse(localStorage.getItem(CATALOG_STORE)||"null"));
+    if(Object.keys(cached).length)return cached;
+  }catch{}
+  return fallbackCatalog();
+}
 const clamp = (v,min,max,defaultValue) => Number.isFinite(Number(v)) && v!=="" ? Math.min(max,Math.max(min,Number(v))) : defaultValue;
 function loadSettings(){
   let saved={};try{saved=JSON.parse(localStorage.getItem(STORE)||"{}")||{};}catch{}
@@ -24,31 +90,51 @@ function loadSettings(){
   return s;
 }
 let settings=loadSettings();
-let speakerNames={...fallbackSpeakers};
+let speakerNames=initialSpeakerNames();
+let catalogVerified=false;
 function fillSelect(select,entries,selected){
   select.replaceChildren(...entries.map(([value,label])=>new Option(label,value)));
   if(entries.some(([value])=>String(value)===String(selected)))select.value=selected;
 }
-function splitSpeaker(label){
-  const clean=String(label).replace(/^VOICEVOX[:：]\s*/,"").trim();
-  const match=clean.match(/^(.*?)\s*(?:（([^（）]+)）|\(([^()]+)\))$/u);
-  return match?{character:match[1].trim(),style:match[2]||match[3]}:{character:clean,style:"標準"};
+function splitSpeaker(label,id){
+  if(knownStyles.has(String(id)))return knownStyles.get(String(id));
+  const clean=String(label).trim().replace(/^VOICEVOX\s*[:：]\s*/iu,"").trim();
+  // Match the last balanced pair, including nested parentheses in style names.
+  const closing=clean.at(-1);
+  if(closing===")"||closing==="）"){
+    let depth=0;
+    for(let i=clean.length-1;i>=0;i--){
+      const ch=clean[i];
+      if(ch===")"||ch==="）")depth++;
+      else if(ch==="("||ch==="（"){
+        if(--depth===0){
+          const character=clean.slice(0,i).trim(),style=clean.slice(i+1,-1).trim();
+          if(character&&style)return {character,style};
+          break;
+        }
+      }
+    }
+  }
+  // Never collapse unidentified voices into one empty/VOICEVOX character.
+  return {character:clean||"話者 "+id,style:"標準"};
 }
 function speakerGroups(){
   const values={...speakerNames};
-  if(!values[settings.speaker])values[settings.speaker]="話者 "+settings.speaker;
+  if(!catalogVerified&&!values[settings.speaker])values[settings.speaker]="話者 "+settings.speaker;
   const groups=new Map();
   for(const [id,label] of Object.entries(values)){
-    const {character,style}=splitSpeaker(label);
+    const {character,style}=splitSpeaker(label,id);
     if(!groups.has(character))groups.set(character,[]);
     groups.get(character).push({id,style});
   }
+  const styleOrder=style=>["ノーマル","標準","ふつう"].includes(style)?0:1;
+  for(const styles of groups.values())styles.sort((a,b)=>styleOrder(a.style)-styleOrder(b.style));
   return groups;
 }
 function renderVoices(){
   const groups=speakerGroups();
-  const selected=[...groups].find(([,styles])=>styles.some(x=>x.id===settings.speaker));
-  if(!selected)return;
+  let selected=[...groups].find(([,styles])=>styles.some(x=>x.id===settings.speaker));
+  if(!selected){selected=[...groups][0];if(!selected)return;settings.speaker=selected[1][0].id;persist();}
   const [character,styles]=selected;
   fillSelect($("character"),[...groups.keys()].map(x=>[x,x]),character);
   fillSelect($("speaker"),styles.map(x=>[x.id,x.style]),settings.speaker);
@@ -64,7 +150,7 @@ function render(){
   for(const key of ["volume","rate","foreignRate","jaPitch","fadeIn","pitch","mode","hours","interval","language","rvKey"])$(key).value=settings[key];
   renderVoices();
   $("timerRow").hidden=settings.mode!=="timer";
-  for(const id of ["foreignRow","foreignRateRow","pitchRow","keyRow","foreignHelp"])$(id).hidden=settings.language==="none";
+  $("foreignSettings").hidden=settings.language==="none";
   if(settings.language!=="none")fillSelect($("foreignVoice"),languages[settings.language].voices.map(x=>[x,x]),settings.foreignVoices[settings.language]);
   $("volumeValue").value=settings.volume+"%";
   $("rateValue").value=settings.rate.toFixed(1)+"×";
@@ -117,14 +203,18 @@ async function request(url,signal,options={}){
   } finally{clearTimeout(timeout);signal.removeEventListener("abort",relay);}
 }
 async function refreshSpeakers(){
-  try{
-    const data=await request("https://api.tts.quest/v3/voicevox/speakers_array",new AbortController().signal);
-    if(Array.isArray(data.speakers)){
-      speakerNames=Object.fromEntries(data.speakers.flatMap((name,id)=>typeof name==="string"&&name?[[id,name]]:[]));
-      if(!Object.keys(speakerNames).length)speakerNames={...fallbackSpeakers};
-      renderVoices();
-    }
-  }catch{ /* Offline or rate limited: retain known voices. */ }
+  // The provider documents this static endpoint as the quota-free alternative.
+  const endpoints=["https://static.tts.quest/voicevox_speakers_utf8.json","https://api.tts.quest/v3/voicevox/speakers_array"];
+  for(const endpoint of endpoints){
+    try{
+      const data=await request(endpoint,new AbortController().signal);
+      const names=parseSpeakerList(data);
+      if(!Object.keys(names).length)continue;
+      speakerNames=names;catalogVerified=true;
+      try{localStorage.setItem(CATALOG_STORE,JSON.stringify(names));}catch{}
+      renderVoices();return;
+    }catch{ /* Try the documented alternative, then retain last known list. */ }
+  }
 }
 refreshSpeakers();
 
